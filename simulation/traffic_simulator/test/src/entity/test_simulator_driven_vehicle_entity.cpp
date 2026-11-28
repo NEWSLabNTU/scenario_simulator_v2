@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <scenario_simulator_exception/exception.hpp>
 #include <traffic_simulator/entity/simulator_driven_vehicle_entity.hpp>
 #include <traffic_simulator/helper/helper.hpp>
@@ -142,6 +143,19 @@ TEST_F(ModelVehicleTest, aModelTakesItsInitSpeedAsItsStartSpeed)
     false));
   EXPECT_EQ(car.takeInitialSpeed(), std::optional<double>(9.0));
   EXPECT_TRUE(car.takeGoalUpdates().empty());
+}
+
+/// Before the scenario starts, SSv2's scenario time is NaN (SimulationClock, not started), and
+/// the entity's status carries it from its spawn: that is before the start too (scensim issue
+/// 204; a model car's Init speed was refused live, on Town01's platoon).
+TEST_F(ModelVehicleTest, aSpeedBeforeTheClockStartsIsAStartSpeed)
+{
+  car.updateEntityStatusTimestamp(std::numeric_limits<double>::quiet_NaN());
+  EXPECT_NO_THROW(car.requestSpeedChange(8.0, false));
+  EXPECT_EQ(car.takeInitialSpeed(), std::optional<double>(8.0));
+  autopilot.updateEntityStatusTimestamp(std::numeric_limits<double>::quiet_NaN());
+  EXPECT_NO_THROW(autopilot.requestSpeedChange(8.0, false));
+  EXPECT_EQ(autopilot.takeInitialSpeed(), std::optional<double>(8.0));
 }
 
 /// A speed requested after the start is no start speed.

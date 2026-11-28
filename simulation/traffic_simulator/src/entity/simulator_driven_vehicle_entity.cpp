@@ -158,9 +158,10 @@ void SimulatorDrivenVehicleEntity::requestSpeedChange(
 
 void SimulatorDrivenVehicleEntity::requestSpeedChange(const double target_speed, const bool)
 {
-  if (status_->getTime() <= 0.0) {
+  if (not(status_->getTime() > 0.0)) {
     /// @note Before the start, the speed is the one the simulator starts the entity at
-    /// (UpdateEntityInitialSpeed, scensim issue 204).
+    /// (UpdateEntityInitialSpeed, scensim issue 204). Before the clock starts the scenario
+    /// time is NaN, so "not after the start" is written as EgoEntity writes it.
     initial_speed_ = target_speed;
     if (behavior_ == modelBehaviorName()) {
       return;

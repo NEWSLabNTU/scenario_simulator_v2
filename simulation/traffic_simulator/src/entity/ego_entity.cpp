@@ -364,6 +364,17 @@ void EgoEntity::requestAssignRoute(
 
 auto EgoEntity::isControlledBySimulator() const -> bool { return is_controlled_by_simulator_; }
 
+auto EgoEntity::takeInitialSpeed() -> std::optional<double>
+{
+  /// @note A follow_trajectory ego is moved by traffic_simulator, which starts it at
+  /// target_speed_ itself.
+  if (initial_speed_taken_ or is_controlled_by_simulator_ or not target_speed_) {
+    return std::nullopt;
+  }
+  initial_speed_taken_ = true;
+  return target_speed_;
+}
+
 auto EgoEntity::requestFollowTrajectory(
   const std::shared_ptr<traffic_simulator_msgs::msg::PolylineTrajectory> & parameter) -> void
 {

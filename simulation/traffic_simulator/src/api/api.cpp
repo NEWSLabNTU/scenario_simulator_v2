@@ -122,6 +122,30 @@ auto API::updateEntitiesStatusInSim() -> bool
   return false;
 }
 
+auto API::updateEntityInitialSpeedsInSim() -> void
+{
+  /**
+     @note The Init actions run after the spawn (and after the interpreter's first frame), so a
+     start speed reaches the simulator here, at the next frame, before its goals and status. It
+     applies at the entity's start: the first step once the NPC logic has started (scensim
+     issue 204). A zero start speed is the simulator's default and is not sent.
+  */
+  for (const auto & entity_name : entity_manager_ptr_->getEntityNames()) {
+    const auto speed = entity_manager_ptr_->getEntity(entity_name).takeInitialSpeed();
+    if (not speed or *speed == 0.0) {
+      continue;
+    }
+    simulation_api_schema::UpdateEntityInitialSpeedRequest request;
+    request.set_name(entity_name);
+    request.set_speed(*speed);
+    if (const auto response = zeromq_client_.call(request); not response.result().success()) {
+      THROW_SIMULATION_ERROR(
+        "The simulator refused the start speed ", *speed, " m/s of ", std::quoted(entity_name),
+        ": ", response.result().description());
+    }
+  }
+}
+
 auto API::updateEntityGoalsInSim() -> bool
 {
   /// @note Goals requested by this frame's actions reach the simulator before its status.
@@ -175,6 +199,10 @@ auto API::updateFrame() -> bool
 {
   if (configuration_.standalone_mode && entity_manager_ptr_->isAnyEgoSpawned()) {
     THROW_SEMANTIC_ERROR("Ego simulation is no longer supported in standalone mode");
+  }
+
+  if (not configuration_.standalone_mode) {
+    updateEntityInitialSpeedsInSim();
   }
 
   if (not configuration_.standalone_mode && !updateEntityGoalsInSim()) {

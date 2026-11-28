@@ -35,6 +35,7 @@ class EgoEntity : public VehicleEntity, private concealer::FieldOperatorApplicat
 {
   bool is_controlled_by_simulator_{false};
   std::optional<double> target_speed_;
+  bool initial_speed_taken_{false};
   traffic_simulator_msgs::msg::BehaviorParameter behavior_parameter_;
   std::shared_ptr<traffic_simulator_msgs::msg::PolylineTrajectory> polyline_trajectory_;
 
@@ -133,6 +134,10 @@ public:
     -> void override;
 
   void requestSpeedChange(double, bool continuous) override;
+
+  /// The Init SpeedAction's speed (target_speed_), once, for the simulator to start the ego
+  /// at (scensim issue 204); empty while the simulator does not move the ego.
+  auto takeInitialSpeed() -> std::optional<double> override;
 
   void requestSpeedChange(
     const speed_change::RelativeTargetSpeed & target_speed, bool continuous) override;

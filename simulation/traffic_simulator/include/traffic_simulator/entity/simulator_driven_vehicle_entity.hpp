@@ -88,6 +88,10 @@ public:
 
   void cancelRequest() override;
 
+  /// An absolute, step SpeedAction before the start (status time <= 0) is the start speed; a
+  /// model's vehicle takes it too (only then), though it takes no other speed.
+  auto takeInitialSpeed() -> std::optional<double> override;
+
   auto getCurrentAction() const -> std::string override;
 
   auto onUpdate(const double current_time, const double step_time) -> void override;
@@ -129,6 +133,8 @@ private:
   const std::string behavior_;
 
   std::vector<GoalUpdate> goal_updates_;
+
+  std::optional<double> initial_speed_;
 };
 }  // namespace entity
 }  // namespace traffic_simulator

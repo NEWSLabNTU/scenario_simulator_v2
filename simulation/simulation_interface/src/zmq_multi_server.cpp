@@ -104,6 +104,16 @@ void MultiServer::poll()
         sim_response.mutable_update_environment()->mutable_result()->set_success(true);
         break;
       }
+      case simulation_api_schema::SimulationRequest::RequestCase::kUpdateEntityInitialSpeed: {
+        /*
+           A start speed (scensim issue 204). A server built on MultiServer moves no entity
+           whose start speed traffic_simulator sends: it refuses "simulator_autopilot", "agent"
+           and "model" spawns, and its ego's start state comes, as before this request, from
+           UpdateEntityStatus. It is acknowledged and changes nothing.
+        */
+        sim_response.mutable_update_entity_initial_speed()->mutable_result()->set_success(true);
+        break;
+      }
       case simulation_api_schema::SimulationRequest::RequestCase::REQUEST_NOT_SET: {
         THROW_SIMULATION_ERROR("No case defined for oneof in SimulationRequest message");
       }

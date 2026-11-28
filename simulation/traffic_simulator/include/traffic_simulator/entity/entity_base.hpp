@@ -95,6 +95,11 @@ public:
 
   virtual void cancelRequest();
 
+  /// The start speed [m/s] the scenario gave before its start (an Init SpeedAction), for an
+  /// entity the simulator moves; returned once, then empty (scensim issue 204). Empty for the
+  /// entities traffic_simulator moves itself.
+  virtual auto takeInitialSpeed() -> std::optional<double> { return std::nullopt; }
+
   // clang-format off
 #define DEFINE_GETTER(NAME, TYPE, RETURN_VARIABLE)            \
   /**                                                         \

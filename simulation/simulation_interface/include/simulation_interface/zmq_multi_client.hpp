@@ -58,6 +58,9 @@ public:
   auto call(const simulation_api_schema::UpdateEnvironmentRequest &)
     -> simulation_api_schema::UpdateEnvironmentResponse;
 
+  auto call(const simulation_api_schema::UpdateEntityInitialSpeedRequest &)
+    -> simulation_api_schema::UpdateEntityInitialSpeedResponse;
+
   auto call(const simulation_api_schema::SpawnVehicleEntityRequest &)
     -> simulation_api_schema::SpawnVehicleEntityResponse;
 

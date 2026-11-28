@@ -184,6 +184,18 @@ auto MultiClient::call(const simulation_api_schema::UpdateEnvironmentRequest & r
   }
 }
 
+auto MultiClient::call(const simulation_api_schema::UpdateEntityInitialSpeedRequest & request)
+  -> simulation_api_schema::UpdateEntityInitialSpeedResponse
+{
+  if (is_running) {
+    simulation_api_schema::SimulationRequest sim_request;
+    *sim_request.mutable_update_entity_initial_speed() = request;
+    return call(sim_request).update_entity_initial_speed();
+  } else {
+    return {};
+  }
+}
+
 auto MultiClient::call(const simulation_api_schema::SpawnVehicleEntityRequest & request)
   -> simulation_api_schema::SpawnVehicleEntityResponse
 {

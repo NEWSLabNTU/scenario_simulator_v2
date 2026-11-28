@@ -341,6 +341,8 @@ private:
 
   auto updateEntityGoalsInSim() -> bool;
 
+  auto updateEntityInitialSpeedsInSim() -> void;
+
   auto updateEntitiesStatusInSim() -> bool;
 
   auto updateTrafficLightsInSim() -> bool;

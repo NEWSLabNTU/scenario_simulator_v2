@@ -42,6 +42,11 @@ auto SimulatorDrivenVehicleEntity::refuseForModel(const std::string & action) co
   }
 }
 
+auto SimulatorDrivenVehicleEntity::takeInitialSpeed() -> std::optional<double>
+{
+  return std::exchange(initial_speed_, std::nullopt);
+}
+
 void SimulatorDrivenVehicleEntity::cancelRequest()
 {
   if (behavior_ == modelBehaviorName()) {
@@ -130,10 +135,18 @@ auto SimulatorDrivenVehicleEntity::requestLaneChange(const lane_change::Paramete
 }
 
 auto SimulatorDrivenVehicleEntity::requestSpeedChange(
-  const double target_speed, const speed_change::Transition, const speed_change::Constraint,
-  const bool continuous) -> void
+  const double target_speed, const speed_change::Transition transition,
+  const speed_change::Constraint, const bool continuous) -> void
 {
-  requestSpeedChange(target_speed, continuous);
+  if (transition == speed_change::Transition::STEP) {
+    requestSpeedChange(target_speed, continuous);
+  } else {
+    /// @note A ramp is no start speed: the simulator's driver chooses the transition.
+    refuseForModel("SpeedAction");
+    GoalUpdate update;
+    update.target_speed = target_speed;
+    goal_updates_.push_back(update);
+  }
 }
 
 void SimulatorDrivenVehicleEntity::requestSpeedChange(
@@ -145,6 +158,14 @@ void SimulatorDrivenVehicleEntity::requestSpeedChange(
 
 void SimulatorDrivenVehicleEntity::requestSpeedChange(const double target_speed, const bool)
 {
+  if (status_->getTime() <= 0.0) {
+    /// @note Before the start, the speed is the one the simulator starts the entity at
+    /// (UpdateEntityInitialSpeed, scensim issue 204).
+    initial_speed_ = target_speed;
+    if (behavior_ == modelBehaviorName()) {
+      return;
+    }
+  }
   refuseForModel("SpeedAction");
   /// @note The simulator's driver chooses the transition; only the target is forwarded.
   GoalUpdate update;

@@ -85,6 +85,8 @@ TEST_F(ModelVehicleTest, motionRequestsAreRefusedForAModelOnly)
 {
   const traffic_simulator::RouteOption option;
   const auto map_pose = traffic_simulator::pose::toMapPose(pose);
+  // After the start (before it, an absolute speed is the model's start speed: below).
+  car.updateEntityStatusTimestamp(1.0);
   EXPECT_THROW(car.requestSpeedChange(10.0, false), common::SemanticError);
   EXPECT_THROW(
     car.requestSpeedChange(
@@ -105,4 +107,64 @@ TEST_F(ModelVehicleTest, motionRequestsAreRefusedForAModelOnly)
 
   EXPECT_NO_THROW(autopilot.requestSpeedChange(10.0, false));
   EXPECT_EQ(autopilot.takeGoalUpdates().size(), 1u);
+}
+
+/// An Init SpeedAction's absolute speed (status time <= 0) is the entity's start speed, which
+/// API::updateFrame sends once as UpdateEntityInitialSpeed (scensim issue 204); the autopilot
+/// takes it as its target speed too.
+TEST_F(ModelVehicleTest, anInitSpeedIsTheStartSpeedTakenOnce)
+{
+  EXPECT_FALSE(autopilot.takeInitialSpeed().has_value());
+  EXPECT_NO_THROW(autopilot.requestSpeedChange(8.0, false));
+  EXPECT_EQ(autopilot.takeInitialSpeed(), std::optional<double>(8.0));
+  EXPECT_FALSE(autopilot.takeInitialSpeed().has_value());
+  EXPECT_EQ(autopilot.takeGoalUpdates().size(), 1u);
+}
+
+/// A model's vehicle takes its Init speed as its start speed, and no goal.
+TEST_F(ModelVehicleTest, aModelTakesItsInitSpeedAsItsStartSpeed)
+{
+  EXPECT_NO_THROW(car.requestSpeedChange(8.0, false));
+  EXPECT_EQ(car.takeInitialSpeed(), std::optional<double>(8.0));
+  EXPECT_TRUE(car.takeGoalUpdates().empty());
+  EXPECT_THROW(
+    car.requestSpeedChange(
+      8.0, traffic_simulator::speed_change::Transition::LINEAR,
+      traffic_simulator::speed_change::Constraint(
+        traffic_simulator::speed_change::Constraint::Type::LONGITUDINAL_ACCELERATION, 1.0),
+      false),
+    common::SemanticError);
+  // A step SpeedAction with dynamics (the interpreter's Init form) is a start speed too.
+  EXPECT_NO_THROW(car.requestSpeedChange(
+    9.0, traffic_simulator::speed_change::Transition::STEP,
+    traffic_simulator::speed_change::Constraint(
+      traffic_simulator::speed_change::Constraint::Type::LONGITUDINAL_ACCELERATION, 1.0),
+    false));
+  EXPECT_EQ(car.takeInitialSpeed(), std::optional<double>(9.0));
+  EXPECT_TRUE(car.takeGoalUpdates().empty());
+}
+
+/// A speed requested after the start is no start speed.
+TEST_F(ModelVehicleTest, aSpeedAfterTheStartIsNoStartSpeed)
+{
+  autopilot.updateEntityStatusTimestamp(1.0);
+  EXPECT_NO_THROW(autopilot.requestSpeedChange(8.0, false));
+  EXPECT_FALSE(autopilot.takeInitialSpeed().has_value());
+  EXPECT_EQ(autopilot.takeGoalUpdates().size(), 1u);
+}
+
+/// Through the frames before the start the simulator holds the body at rest; SSv2's status keeps
+/// the pose it returns, whatever start speed is recorded: no advance, so no jump at the start.
+TEST_F(ModelVehicleTest, theStartSpeedDoesNotMoveTheStatusBeforeTheStart)
+{
+  car.requestSpeedChange(8.0, false);
+  const auto held = makeEntityStatus(traffic_simulator::pose::toMapPose(pose), bbox, 0.0, name);
+  for (int frame = 0; frame < 5; ++frame) {
+    car.setStatus(held);
+    car.onUpdate(-0.25 + 0.05 * frame, 0.05);
+    EXPECT_DOUBLE_EQ(car.getMapPose().position.x, held.pose.position.x);
+    EXPECT_DOUBLE_EQ(car.getMapPose().position.y, held.pose.position.y);
+    EXPECT_DOUBLE_EQ(car.getCurrentTwist().linear.x, 0.0);
+  }
+  EXPECT_EQ(car.takeInitialSpeed(), std::optional<double>(8.0));
 }

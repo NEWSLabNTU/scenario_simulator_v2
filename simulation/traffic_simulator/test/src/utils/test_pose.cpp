@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <traffic_simulator/lanelet_wrapper/lanelet_map.hpp>
 #include <traffic_simulator/utils/lanelet_map.hpp>
 #include <traffic_simulator/utils/pose.hpp>
 
@@ -636,4 +637,62 @@ TEST_F(PoseTest, laneletLength_invalid)
 TEST_F(PoseTest, laneletLength_valid)
 {
   EXPECT_NEAR(traffic_simulator::lanelet_map::laneletLength(195), 107.74, 0.01);
+}
+
+/**
+ * @note Lanelet 29044 ends with no successor; lanelet 39718 starts 231 m away and turns north past
+ * 29044's end (the geometry of a seats run, scensim issue 231, on a synthetic map). An entity
+ * 0.058 m before 29044's end steps 0.375 m south: the overshoot point matches 39718, which does
+ * not follow 29044.
+ */
+auto makeVelocity(const double x, const double y) -> geometry_msgs::msg::Vector3
+{
+  return geometry_msgs::build<geometry_msgs::msg::Vector3>().x(x).y(y).z(0.0);
+}
+
+class PoseTestLaneletEndNotFollowed : public testing::Test
+{
+protected:
+  PoseTestLaneletEndNotFollowed() { activateLaneletWrapper("lanelet_end_not_followed"); }
+};
+
+/**
+ * @note The overshoot point past 29044's end is matched to 39718, not to 29044.
+ */
+TEST_F(PoseTestLaneletEndNotFollowed, toCanonicalizedLaneletPose_pastTheEnd_matchesTheOtherLanelet)
+{
+  const auto matched = traffic_simulator::pose::toCanonicalizedLaneletPose(
+    makePose(makePoint(332.79, -185.965), makeQuaternionFromYaw(-M_PI_2)), false);
+  ASSERT_TRUE(matched.has_value());
+  EXPECT_EQ(static_cast<traffic_simulator::LaneletPose>(matched.value()).lanelet_id, 39718);
+  EXPECT_TRUE(traffic_simulator::lanelet_wrapper::lanelet_map::nextLaneletIds(29044).empty());
+}
+
+/**
+ * @note A step past the end of a lanelet onto one that does not follow it is not refined: no
+ * position on 39718 (whose start is 231 m away), the map-frame step stands (scensim issue 231).
+ */
+TEST_F(PoseTestLaneletEndNotFollowed, updatePositionForLaneletTransition_notASuccessor)
+{
+  const auto lanelet_pose = makeCanonicalizedLaneletPose(29044, 41.922, 0.152);
+  const auto refined = traffic_simulator::pose::updatePositionForLaneletTransition(
+    lanelet_pose, 39718, makeVelocity(0.0, -7.5), true, 0.05);
+  EXPECT_FALSE(refined.has_value())
+    << "refined onto 39718 at (" << refined->x << ", " << refined->y << ")";
+}
+
+/**
+ * @note A step past the end of a lanelet onto its successor is refined as before: s is the
+ * overshoot on the successor (0.375 - 0.058 = 0.317 m), the offset kept.
+ */
+TEST_F(PoseTestLaneletEndNotFollowed, updatePositionForLaneletTransition_successor)
+{
+  ASSERT_EQ(traffic_simulator::lanelet_wrapper::lanelet_map::nextLaneletIds(1), lanelet::Ids{2});
+  const auto length = traffic_simulator::lanelet_map::laneletLength(1);
+  const auto lanelet_pose = makeCanonicalizedLaneletPose(1, length - 0.058, 0.152);
+  const auto refined = traffic_simulator::pose::updatePositionForLaneletTransition(
+    lanelet_pose, 2, makeVelocity(7.5, 0.0), true, 0.05);
+  ASSERT_TRUE(refined.has_value());
+  EXPECT_NEAR(refined->x, 30.0 + 0.317, 1e-3);
+  EXPECT_NEAR(refined->y, 0.152, 1e-3);
 }

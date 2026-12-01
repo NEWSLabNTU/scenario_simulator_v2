@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
 #include <geometry/bounding_box.hpp>
 #include <geometry/quaternion/euler_to_quaternion.hpp>
 #include <geometry/quaternion/quaternion_to_euler.hpp>
@@ -212,7 +213,17 @@ auto updatePositionForLaneletTransition(
   const auto remaining_lanelet_length =
     lanelet_wrapper::lanelet_map::laneletLength(lanelet_pose.lanelet_id) - lanelet_pose.s;
   const auto next_lanelet_longitudinal_d = longitudinal_d - remaining_lanelet_length;
+  /// @note The pose matched past the current lanelet's end may lie on a lanelet that does not
+  /// follow it (one that merely passes nearer); placing the entity on that lanelet at s = the
+  /// overshoot moves it to wherever that lanelet starts, which can be anywhere on the map. Refine
+  /// only onto a successor of the current lanelet; otherwise the map-frame step stands.
+  const auto is_successor = [&]() {
+    const auto next_ids = lanelet_wrapper::lanelet_map::nextLaneletIds(lanelet_pose.lanelet_id);
+    return std::find(next_ids.begin(), next_ids.end(), next_lanelet_id) != next_ids.end();
+  };
   if (longitudinal_d <= remaining_lanelet_length) {
+    return std::nullopt;
+  } else if (not is_successor()) {
     return std::nullopt;
   } else if (  /// @note if longitudinal displacement exceeds the current lanelet length, use next lanelet if possible
     next_lanelet_longitudinal_d < lanelet_wrapper::lanelet_map::laneletLength(next_lanelet_id)) {

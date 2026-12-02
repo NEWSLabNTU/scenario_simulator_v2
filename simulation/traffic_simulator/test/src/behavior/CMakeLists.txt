@@ -6,3 +6,6 @@ target_link_libraries(test_route_planner traffic_simulator)
 
 ament_add_gtest(test_longitudinal_speed_planner test_longitudinal_speed_planner.cpp)
 target_link_libraries(test_longitudinal_speed_planner traffic_simulator)
+
+ament_add_gtest(test_follow_waypoint_controller test_follow_waypoint_controller.cpp)
+target_link_libraries(test_follow_waypoint_controller traffic_simulator)

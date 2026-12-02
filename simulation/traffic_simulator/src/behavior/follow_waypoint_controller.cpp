@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
 #include <traffic_simulator/behavior/follow_waypoint_controller.hpp>
 
 namespace traffic_simulator
@@ -106,7 +107,10 @@ auto FollowWaypointController::roundTimeToFullStepsWithTolerance(
       step_time, ") - the value is too large. Probably the distance to the waypoint is extremely",
       " large and the predicted time exceeds the range.");
   } else {
-    const auto number_of_steps_source = static_cast<std::size_t>(remaining_time_source / step_time);
+    /// @note A negative time (a candidate that overshoots the waypoint) is zero steps: converting a
+    /// negative value to std::size_t is undefined behavior.
+    const auto number_of_steps_source =
+      static_cast<std::size_t>(std::max(0.0, remaining_time_source / step_time));
     const double remaining_time = number_of_steps_source * step_time;
     if (const double time_difference =
           (remaining_time_source / step_time) - (remaining_time / step_time);

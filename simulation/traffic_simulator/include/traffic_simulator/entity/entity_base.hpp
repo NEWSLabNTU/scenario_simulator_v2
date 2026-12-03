@@ -391,11 +391,11 @@ private:
     const speed_change::Transition transition, const double acceleration, const bool continuous)
     -> void;
   virtual auto requestSpeedChangeWithTimeConstraint(
-    const double target_speed, const speed_change::Transition, const double acceleration_time)
-    -> void;
+    const double target_speed, const speed_change::Transition, const double acceleration_time,
+    const bool continuous) -> void;
   virtual auto requestSpeedChangeWithTimeConstraint(
     const speed_change::RelativeTargetSpeed & target_speed,
-    const speed_change::Transition transition, const double time) -> void;
+    const speed_change::Transition transition, const double time, const bool continuous) -> void;
   /*   */ auto isTargetSpeedReached(const double target_speed) const -> bool;
   /*   */ auto isTargetSpeedReached(const speed_change::RelativeTargetSpeed & target_speed) const
     -> bool;

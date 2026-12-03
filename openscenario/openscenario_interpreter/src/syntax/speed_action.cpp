@@ -28,6 +28,11 @@ SpeedAction::SpeedAction(const pugi::xml_node & node, Scope & scope)
   speed_action_dynamics(readElement<TransitionDynamics>("SpeedActionDynamics", node, local())),
   speed_action_target(readElement<SpeedActionTarget>("SpeedActionTarget", node, local()))
 {
+  // Refuse dynamics traffic_simulator cannot follow when the scenario is read, not when the
+  // action starts.
+  static_cast<void>(
+    static_cast<traffic_simulator::speed_change::Constraint>(speed_action_dynamics));
+
   // OpenSCENARIO 1.2 Table 11
   for (const auto & actor : actors) {
     for (const auto & object_type : actor.objectTypes()) {

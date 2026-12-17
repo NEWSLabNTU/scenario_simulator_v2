@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <boost/lexical_cast.hpp>
+#include <cmath>
 #include <concealer/field_operator_application.hpp>
 #include <concealer/launch.hpp>
 #include <functional>
@@ -474,8 +475,17 @@ auto EgoEntity::requestSpeedChange(
 
 auto EgoEntity::setVelocityLimit(double value) -> void  //
 {
-  behavior_parameter_.dynamic_constraints.max_speed = value;
-  FieldOperatorApplication::setVelocityLimit(value);
+  /*
+     The ego's own Performance.maxSpeed bounds it too (scensim #323). The interpreter calls
+     this with the controller's `maxSpeed` property, or DBL_MAX when the controller has none,
+     while the simulator checks the ego's speed against its vehicle's Performance.maxSpeed.
+     A scenario that sets only the latter left the vehicle side with no limit at all, and the
+     ego drove through the speed the simulator then refused. `std::fmin` ignores a NaN in
+     either argument.
+  */
+  const auto limit = std::fmin(value, vehicle_parameters.performance.max_speed);
+  behavior_parameter_.dynamic_constraints.max_speed = limit;
+  FieldOperatorApplication::setVelocityLimit(limit);
 }
 
 auto EgoEntity::setMapPose(const geometry_msgs::msg::Pose & map_pose) -> void

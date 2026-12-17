@@ -12,3 +12,6 @@ target_link_libraries(test_simulator_driven_vehicle_entity traffic_simulator)
 
 ament_add_gtest(test_speed_change_constraint test_speed_change_constraint.cpp)
 target_link_libraries(test_speed_change_constraint traffic_simulator)
+
+ament_add_gtest(test_ego_entity test_ego_entity.cpp)
+target_link_libraries(test_ego_entity traffic_simulator)
